@@ -688,6 +688,10 @@ int RtpvAddPacket(PRTP_VIDEO_QUEUE queue, PRTP_PACKET packet, int length, PRTPV_
         if (queue->currentFrameNumber != nvPacket->frameIndex) {
             LC_ASSERT_VT(isBefore32(queue->currentFrameNumber, nvPacket->frameIndex));
 
+            // A wholly missing frame may not have a partial FEC block to report.
+            // This counter signals trouble, not a packet-loss estimate.
+            noteAdaptiveFecProblem(&AdaptiveFec);
+
             // If the frame immediately preceding this one was lost, we may have already
             // reported it using our speculative RFI logic. Don't report it again.
             if (queue->currentFrameNumber + 1 != nvPacket->frameIndex || !queue->reportedLostFrame) {
