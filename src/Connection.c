@@ -1,4 +1,5 @@
 #include "Limelight-internal.h"
+#include "AdaptiveFec.h"
 
 static int stage = STAGE_NONE;
 static ConnListenerConnectionTerminated originalTerminationCallback;
@@ -14,6 +15,7 @@ SOCKADDR_LEN AddrLen;
 int AppVersionQuad[4];
 STREAM_CONFIGURATION StreamConfig;
 int LowBandwidthMode;
+ADAPTIVE_FEC_FEEDBACK AdaptiveFec;
 CONNECTION_LISTENER_CALLBACKS ListenerCallbacks;
 DECODER_RENDERER_CALLBACKS VideoCallbacks;
 AUDIO_RENDERER_CALLBACKS AudioCallbacks;
@@ -248,6 +250,7 @@ int LiStartConnection(PSERVER_INFORMATION serverInfo, PSTREAM_CONFIGURATION stre
     int err;
 
     // Consume before validation so even a failed attempt cannot affect a retry.
+    resetAdaptiveFec(&AdaptiveFec);
     LowBandwidthMode = pendingLowBandwidthMode;
     pendingLowBandwidthMode = 0;
 

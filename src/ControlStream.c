@@ -1,4 +1,5 @@
 #include "Limelight-internal.h"
+#include "AdaptiveFec.h"
 
 // This is a private header, but it just contains some time macros
 #include <enet/time.h>
@@ -1308,6 +1309,7 @@ static void lossStatsThreadFunc(void* context) {
         // regularly. This only happens when an ACK is received to a reliable packet.
         // Since the other traffic on this channel is unsequenced, it doesn't really
         // cause any negative HOL blocking side-effects.
+        writeAdaptiveFecPing(&AdaptiveFec, periodicPingPayload);
         if (!sendMessageEnet(PTYPE_PERIODIC_PING,
                               sizeof(periodicPingPayload),
                               periodicPingPayload,

@@ -1,4 +1,5 @@
 #include "Limelight-internal.h"
+#include "AdaptiveFec.h"
 #include "Rtsp.h"
 #include "VideoFormats.h"
 
@@ -883,6 +884,9 @@ int performRtspHandshake(PSERVER_INFORMATION serverInfo) {
         if (!ReferenceFrameInvalidationSupported) {
             Limelog("Reference frame invalidation is not supported by this host\n");
         }
+
+        AdaptiveFec.enabled = canUseAdaptiveFec(response.payload, IS_SUNSHINE(), LowBandwidthMode,
+                                              (NegotiatedVideoFormat & VIDEO_FORMAT_MASK_H265) != 0);
 
         // Look for the Sunshine feature flags in the SDP attributes
         if (!parseSdpAttributeToUInt(response.payload, "x-ss-general.featureFlags", &SunshineFeatureFlags)) {

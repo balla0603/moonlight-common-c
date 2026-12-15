@@ -1,4 +1,5 @@
 #include "Limelight-internal.h"
+#include "AdaptiveFec.h"
 
 #include <rs.h>
 
@@ -104,6 +105,7 @@ static void reportFinalFrameFecStatus(PRTP_VIDEO_QUEUE queue) {
     fecStatus.multiFecBlockIndex = (uint8_t)queue->multiFecCurrentBlockNumber;
     fecStatus.multiFecBlockCount = (uint8_t)(queue->multiFecLastBlockNumber + 1);
 
+    noteAdaptiveFecProblem(&AdaptiveFec);
     connectionSendFrameFecStatus(&fecStatus);
 }
 
@@ -794,6 +796,7 @@ int RtpvAddPacket(PRTP_VIDEO_QUEUE queue, PRTP_PACKET packet, int length, PRTPV_
             else {
                 // Submit all FEC blocks to the depacketizer
                 submitCompletedFrame(queue);
+                noteAdaptiveFecFrame(&AdaptiveFec);
 
                 // submitCompletedFrame() should have consumed all completed FEC data
                 LC_ASSERT(queue->completedFecBlockList.head == NULL);

@@ -1,5 +1,6 @@
 #include "VideoFormats.h"
 #include "Limelight-internal.h"
+#include "AdaptiveFec.h"
 #include <inttypes.h>
 
 #define MAX_OPTION_NAME_LEN 128
@@ -258,6 +259,9 @@ static PSDP_OPTION getAttributesList(void) {
             err |= addAttributeString(&optionHead, "x-ml-video.compactHevcShardV1", "1");
             snprintf(payloadStr, sizeof(payloadStr), "%d", LowBandwidthMode);
             err |= addAttributeString(&optionHead, "x-ml-video.lowBandwidthMode", payloadStr);
+            if (AdaptiveFec.enabled) {
+                err |= addAttributeString(&optionHead, "x-ml-video.adaptiveFecV1", "1");
+            }
         }
     }
     
