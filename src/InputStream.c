@@ -2,6 +2,7 @@
 
 static atomic_bool initialized;
 static bool needsBatchedScroll;
+static bool expediteGameInput;
 static int batchedScrollDelta;
 
 static LINKED_BLOCKING_QUEUE packetQueue;
@@ -90,6 +91,9 @@ int initializeInputStream(void) {
 
     // GFE hosts using NVVHCI for mouse/keyboard require batched scroll events.
     // Sunshine uses SendInput() so it's not affected.
+    // Snapshot the session mode before InputSend starts. LiStopConnection()
+    // resets the global mode before the input queue has finished draining.
+    expediteGameInput = IS_SUNSHINE() && LowBandwidthMode == 2;
     needsBatchedScroll = !IS_SUNSHINE();
     batchedScrollDelta = 0;
 
@@ -246,6 +250,34 @@ static uint32_t getUtf8CodePointLength(const char* utf8Text, uint32_t offset) {
     return codePointLength;
 }
 
+// Only InputSend consumes this queue. The immutable packet type is safe to
+// inspect until the next dequeue. Do not pop, reorder, or change reliability.
+static bool gameButtonWaiting(void) {
+    PPACKET_HOLDER next;
+
+    if (!expediteGameInput ||
+        LbqPeekQueueElement(&packetQueue, (void**)&next) != LBQ_SUCCESS) {
+        return false;
+    }
+
+    uint32_t magic = LE32(next->packet.header.magic);
+    return magic == MOUSE_BUTTON_DOWN_EVENT_MAGIC || magic == MOUSE_BUTTON_UP_EVENT_MAGIC ||
+           magic == KEY_DOWN_EVENT_MAGIC || magic == KEY_UP_EVENT_MAGIC;
+}
+
+// Keep motion-only batching, including for high polling rate mice. When a
+// discrete action is already next in the FIFO, send this motion immediately.
+// The normal ENet batching path can then dispatch both in a single datagram.
+static uint64_t waitForMouseBatch(uint64_t previous) {
+    uint64_t now = PltGetMillis();
+    if (now < previous + MOUSE_BATCHING_INTERVAL_MS && !gameButtonWaiting()) {
+        flushInputOnControlStream();
+        PltSleepMs((uint32_t)(previous + MOUSE_BATCHING_INTERVAL_MS - now));
+        now = PltGetMillis();
+    }
+    return now;
+}
+
 // Input thread proc
 static void inputSendThreadProc(void* context) {
     SOCK_RET err;
@@ -281,14 +313,7 @@ static void inputSendThreadProc(void* context) {
         }
         // If it's a relative mouse move packet, we can do batching
         else if (holder->packet.header.magic == LE32(MOUSE_MOVE_REL_MAGIC)) {
-            uint64_t now = PltGetMillis();
-
-            // Delay for batching if required
-            if (now < lastMousePacketTime + MOUSE_BATCHING_INTERVAL_MS) {
-                flushInputOnControlStream();
-                PltSleepMs((uint32_t)(lastMousePacketTime + MOUSE_BATCHING_INTERVAL_MS - now));
-                now = PltGetMillis();
-            }
+            uint64_t now = waitForMouseBatch(lastMousePacketTime);
 
             PltLockMutex(&batchedInputMutex);
 
@@ -351,14 +376,7 @@ static void inputSendThreadProc(void* context) {
         }
         // If it's an absolute mouse move packet, we should only send the latest
         else if (holder->packet.header.magic == LE32(MOUSE_MOVE_ABS_MAGIC)) {
-            uint64_t now = PltGetMillis();
-
-            // Delay for batching if required
-            if (now < lastMousePacketTime + MOUSE_BATCHING_INTERVAL_MS) {
-                flushInputOnControlStream();
-                PltSleepMs((uint32_t)(lastMousePacketTime + MOUSE_BATCHING_INTERVAL_MS - now));
-                now = PltGetMillis();
-            }
+            uint64_t now = waitForMouseBatch(lastMousePacketTime);
 
             PltLockMutex(&batchedInputMutex);
 
