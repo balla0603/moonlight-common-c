@@ -250,6 +250,15 @@ static PSDP_OPTION getAttributesList(void) {
     if (IS_SUNSHINE()) {
         snprintf(payloadStr, sizeof(payloadStr), "%u", StreamConfig.bitrate);
         err |= addAttributeString(&optionHead, "x-ml-video.configuredBitrateKbps", payloadStr);
+
+        // RtpVideoQueue recovers short shards at their observed block size.
+        // Advertise this capability without changing the negotiated packet cap
+        // or the minimum number of recovery packets for legacy hosts.
+        if (LowBandwidthMode != 0) {
+            err |= addAttributeString(&optionHead, "x-ml-video.compactHevcShardV1", "1");
+            snprintf(payloadStr, sizeof(payloadStr), "%d", LowBandwidthMode);
+            err |= addAttributeString(&optionHead, "x-ml-video.lowBandwidthMode", payloadStr);
+        }
     }
     
     // FEC must be enabled for proper packet sequencing to be done by RTP FEC queue

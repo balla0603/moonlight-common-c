@@ -591,6 +591,13 @@ typedef struct _SERVER_INFORMATION {
 // Use this function to zero the server information when allocated on the stack or heap
 void LiInitializeServerInformation(PSERVER_INFORMATION serverInfo);
 
+// Set an optional Sunshine hint for the next LiStartConnection() attempt only.
+// 0 = off (default), 1 = desktop, 2 = game. Other values disable the hint.
+// Call on the connection thread immediately before LiStartConnection(), also
+// when retrying. Like LiStartConnection(), this function is not thread-safe.
+// Older hosts can ignore the hint. This does not change the stream config ABI.
+void LiSetLowBandwidthMode(int mode);
+
 // This function begins streaming.
 //
 // Callbacks are all optional. Pass NULL for individual callbacks within each struct or pass NULL for the entire struct

@@ -3,6 +3,7 @@
 static int stage = STAGE_NONE;
 static ConnListenerConnectionTerminated originalTerminationCallback;
 static atomic_bool alreadyTerminated;
+static int pendingLowBandwidthMode;
 
 // Common globals
 LiLogMessage LogMessageCb;
@@ -12,6 +13,7 @@ struct sockaddr_storage LocalAddr;
 SOCKADDR_LEN AddrLen;
 int AppVersionQuad[4];
 STREAM_CONFIGURATION StreamConfig;
+int LowBandwidthMode;
 CONNECTION_LISTENER_CALLBACKS ListenerCallbacks;
 DECODER_RENDERER_CALLBACKS VideoCallbacks;
 AUDIO_RENDERER_CALLBACKS AudioCallbacks;
@@ -69,6 +71,9 @@ void LiInterruptConnection(void) {
 
 // Stop the connection by undoing the step at the current stage and those before it
 void LiStopConnection(void) {
+    LowBandwidthMode = 0;
+    pendingLowBandwidthMode = 0;
+
     // Disable termination callbacks now
     alreadyTerminated = true;
 
@@ -232,11 +237,19 @@ static bool parseRtspPortNumberFromUrl(const char* rtspSessionUrl, uint16_t* por
     return true;
 }
 
+void LiSetLowBandwidthMode(int mode) {
+    pendingLowBandwidthMode = (mode == 1 || mode == 2) ? mode : 0;
+}
+
 // Starts the connection to the streaming machine
 int LiStartConnection(PSERVER_INFORMATION serverInfo, PSTREAM_CONFIGURATION streamConfig, PCONNECTION_LISTENER_CALLBACKS clCallbacks,
     PDECODER_RENDERER_CALLBACKS drCallbacks, PAUDIO_RENDERER_CALLBACKS arCallbacks, void* renderContext, int drFlags,
     void* audioContext, int arFlags) {
     int err;
+
+    // Consume before validation so even a failed attempt cannot affect a retry.
+    LowBandwidthMode = pendingLowBandwidthMode;
+    pendingLowBandwidthMode = 0;
 
     if (drCallbacks != NULL && (drCallbacks->capabilities & CAPABILITY_PULL_RENDERER) && drCallbacks->submitDecodeUnit) {
         Limelog("CAPABILITY_PULL_RENDERER cannot be set with a submitDecodeUnit callback\n");
